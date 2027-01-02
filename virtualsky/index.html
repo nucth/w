@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VirtualSky | 山水牧人</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!--
+  VirtualSky v0.7.7, assembled from latest source:
+  https://github.com/slowe/VirtualSky (commit 271c801d, 2023-10-31)
+  (c) Stuart Lowe, Las Cumbres Observatory Global Telescope.
+  Provided freely for educational and non-profit use.
+  Default observing site: Chongqing (29.56 N, 106.55 E).
+-->
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; background: #000; }
+  body { font-family: Helvetica, Arial, sans-serif; }
+  #starmapper { height: 100%; width: 100%; position: relative; }
+  #virtualskyinfobox {
+    font-size: 12px; display: none; background-color: rgba(200,200,200,1);
+    color: black; padding: 5px; max-width: 150px; border-radius: 0.5em;
+    box-shadow: 0px 0px 20px rgba(255,255,255,0.5);
+  }
+  .virtualskyinfocredit {
+    font-size: 0.5em; float: left; position: absolute; padding: 5px; color: white;
+  }
+  #virtualskyinfobox img { width: 128px; height: 128px; }
+</style>
+<script src="stuquery.min.js"></script>
+<script src="virtualsky.min.js"></script>
+<script src="geo/virtualsky-geo.js"></script>
+<script>
+var planetarium;
+S(document).ready(function () {
+  planetarium = S.virtualsky({
+    id: 'starmapper',
+    projection: 'stereo',
+    latitude: 29.56,
+    longitude: 106.55,
+    constellations: true,
+    ground: true,
+    fullscreen: true,
+    lang: 'en',
+    callback: { geo: geoIP }
+  });
+});
+</script>
+</head>
+<body>
+<div id="starmapper"></div>
+<script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "439ee51bc13d4bfc9f671f65fdc42afa"}'></script>
+</body>
+</html>

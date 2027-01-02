@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1a">
+<title>TETRIS | 山水牧人</title>
+<link rel="icon" href="./logo.png" sizes="any">
+<style>
+  :root{
+    --bg:#0b0f1a;
+    --panel:#141b2d;
+    --panel-2:#0f1524;
+    --line:#26314a;
+    --text:#e8edf7;
+    --dim:#8593ad;
+    --accent:#22d3ee;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1100px 700px at 12% -10%, #1b2440 0%, transparent 60%),
+      radial-gradient(900px 600px at 100% 110%, #241a3d 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+    padding:16px 12px 20px;
+    user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    overflow-x:hidden;
+  }
+  header{text-align:center;margin-bottom:12px}
+  h1{
+    font-size:clamp(21px,4.2vw,30px);letter-spacing:.24em;font-weight:800;
+    background:linear-gradient(90deg,#22d3ee,#a855f7,#f97316);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-transform:uppercase;
+  }
+  .sub{font-size:10px;color:var(--dim);letter-spacing:.36em;margin-top:4px}
+
+  /* ===== 布局：左面板 / 棋盘 / 右面板 ===== */
+  .layout{display:flex;gap:14px;align-items:flex-start;justify-content:center}
+  .col{display:flex;flex-direction:column;gap:10px;width:136px}
+
+  .card{
+    background:linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%);
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:10px 12px 12px;
+    box-shadow:0 10px 26px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .card h2{
+    font-size:9.5px;letter-spacing:.24em;color:var(--dim);
+    text-transform:uppercase;margin-bottom:7px;font-weight:700;
+  }
+  .value{font-variant-numeric:tabular-nums;font-size:23px;font-weight:800;line-height:1.1}
+  .value.hi{color:var(--accent)}
+  .mini{font-size:10px;color:var(--dim);margin-top:5px;letter-spacing:.1em}
+  .mini b{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+  canvas{display:block}
+  .preview{display:flex;justify-content:center;align-items:center;min-height:44px}
+  .preview.stack{flex-direction:column;gap:5px}
+  .preview.used{opacity:.3;filter:grayscale(.75)}
+
+  .board-card{
+    padding:8px;position:relative;border-radius:16px;
+    background:linear-gradient(180deg,#182036,#101728);
+    border:1px solid var(--line);
+    box-shadow:0 20px 55px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  #board{border-radius:8px;background:#070b14;box-shadow:inset 0 0 28px rgba(0,0,0,.85)}
+
+  .overlay{
+    position:absolute;inset:8px;border-radius:8px;
+    background:rgba(6,10,20,.88);backdrop-filter:blur(3px);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:11px;text-align:center;padding:18px;z-index:5;
+  }
+  .overlay.hidden{display:none}
+  .overlay .big{font-size:clamp(20px,5vw,27px);font-weight:800;letter-spacing:.14em}
+  .overlay .txt{font-size:12px;color:var(--dim);line-height:1.9}
+  .overlay .final{font-size:14px;color:var(--text);line-height:1.7}
+  .btn{
+    margin-top:3px;font:inherit;font-size:12px;font-weight:700;letter-spacing:.14em;
+    color:#04121a;background:linear-gradient(180deg,#67e8f9,#22d3ee);
+    border:0;border-radius:999px;padding:9px 22px;cursor:pointer;
+    box-shadow:0 6px 18px rgba(34,211,238,.32);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform:translateY(-1px);box-shadow:0 9px 22px rgba(34,211,238,.45)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:transparent;color:var(--dim);border:1px solid var(--line);box-shadow:none}
+  .btn.ghost:hover{color:var(--text);border-color:#3a4a6d}
+
+  #toast{
+    position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.92);
+    font-size:15px;font-weight:800;letter-spacing:.08em;color:#fff;
+    text-shadow:0 0 18px rgba(34,211,238,.95);
+    opacity:0;pointer-events:none;z-index:4;white-space:nowrap;
+    transition:opacity .18s ease, transform .18s ease;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+  .keys{font-size:11px;color:var(--dim);line-height:2.05}
+  .keys b{
+    display:inline-block;min-width:56px;color:var(--text);font-weight:600;
+    background:#0b1120;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;margin-right:7px;font-size:10px;text-align:center;
+  }
+  .toolbar{display:flex;gap:8px}
+  .toolbar .btn{flex:1;padding:8px 4px;font-size:11px;margin:0}
+
+  /* ===== 触屏按钮 ===== */
+  .touch{display:none;gap:7px;margin-top:12px;width:100%;max-width:460px}
+  .tbtn{
+    flex:1;background:linear-gradient(180deg,#1c2740,#131b2c);
+    border:1px solid var(--line);border-radius:12px;color:var(--text);
+    font-size:18px;font-weight:700;padding:12px 0;cursor:pointer;
+    touch-action:none;user-select:none;
+    box-shadow:0 4px 12px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .tbtn.txt{font-size:11px;letter-spacing:.1em}
+  .tbtn:active{background:#26344f;transform:translateY(1px)}
+
+  footer{margin-top:14px;font-size:10px;color:#5b6883;letter-spacing:.16em;text-align:center}
+
+  /* ===== 移动端 ===== */
+  @media (max-width: 780px){
+    body{padding:10px 8px 14px}
+    .layout{flex-direction:column;align-items:center;gap:9px}
+    .col{flex-direction:row;width:100%;max-width:460px;gap:8px}
+    .col .card{flex:1;min-width:0;padding:8px 10px 9px}
+    .preview.stack{flex-direction:row;gap:4px;min-height:34px}
+    #card-next{flex:1.7}
+    .value{font-size:17px}
+    .mini{margin-top:3px;font-size:9px}
+    .card h2{font-size:8.5px;margin-bottom:5px;letter-spacing:.18em}
+    #card-keys{display:none}
+    .touch{display:flex}
+    footer{display:none}
+  }
+  @media (max-width: 780px) and (orientation: landscape){
+    header{margin-bottom:6px}
+    .sub{display:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Tetris</h1>
+  <div class="sub">经 典 俄 罗 斯 方 块</div>
+</header>
+
+<div class="layout" id="layout">
+  <!-- 左面板 -->
+  <div class="col left">
+    <div class="card">
+      <h2>Hold 暂存</h2>
+      <div class="preview" id="holdBox"><canvas id="holdCv"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Score 得分</h2>
+      <div class="value hi" id="score">0</div>
+      <div class="mini">BEST <b id="best">0</b></div>
+    </div>
+    <div class="card">
+      <h2>Level 等级</h2>
+      <div class="value" id="level">1</div>
+      <div class="mini">LINES <b id="lines">0</b></div>
+    </div>
+  </div>
+
+  <!-- 棋盘 -->
+  <div class="board-card" id="boardCard">
+    <canvas id="board" width="300" height="600"></canvas>
+    <div id="toast"></div>
+    <div class="overlay" id="overlay">
+      <div class="big" id="ovTitle">TETRIS</div>
+      <div class="txt" id="ovText">
+        ← → 移动 &nbsp;&nbsp; ↑ 旋转 &nbsp;&nbsp; ↓ 软降<br>
+        空格 硬降 &nbsp;&nbsp; C 暂存 &nbsp;&nbsp; P 暂停
+      </div>
+      <div class="final" id="ovScore" style="display:none"></div>
+      <button class="btn" id="ovBtn">开始游戏</button>
+    </div>
+  </div>
+
+  <!-- 右面板 -->
+  <div class="col right">
+    <div class="card" id="card-next">
+      <h2>Next 下一个</h2>
+      <div class="preview stack" id="nextBox">
+        <canvas id="nextCv0"></canvas>
+        <canvas id="nextCv1"></canvas>
+        <canvas id="nextCv2"></canvas>
+      </div>
+    </div>
+    <div class="card" id="card-keys">
+      <h2>Controls 操作</h2>
+      <div class="keys">
+        <b>← →</b>左右移动<br>
+        <b>↓</b>软降<br>
+        <b>↑ / X</b>顺时针转<br>
+        <b>Z</b>逆时针转<br>
+        <b>Q</b>180° 转<br>
+        <b>Space</b>硬降<br>
+        <b>C</b>暂存方块<br>
+        <b>P</b>P/R<br>
+        <b>R</b>重新开始<br>
+        <b>M</b>静音
+      </div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <button class="btn ghost" id="pauseBtn">暂停</button>
+        <button class="btn ghost" id="soundBtn">🔊</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 触屏控制 -->
+<div class="touch" id="touchBar">
+  <button class="tbtn" data-act="left">◀</button>
+  <button class="tbtn" data-act="down">▼</button>
+  <button class="tbtn" data-act="right">▶</button>
+  <button class="tbtn" data-act="rotCCW">⟲</button>
+  <button class="tbtn" data-act="rotCW">⟳</button>
+  <button class="tbtn" data-act="hard">⤓</button>
+  <button class="tbtn txt" data-act="hold">HOLD</button>
+</div>
+
+<footer>10×20 · 7-BAG 随机器 · SRS 旋转系统 · semi-finished@Qwen3.8</footer>
+
+<script>
+"use strict";
+/* ==========================================================================
+   经典俄罗斯方块（单文件）
+   10x20 棋盘 · 7-bag 随机 · SRS 旋转 + 踢墙 · 幽灵方块 · Hold 暂存
+   DAS/ARR 连移 · 锁定延迟 · 连击(Combo) 与 B2B Tetris 计分
+   ========================================================================== */
+
+/* ---------------- 常量 ---------------- */
+const COLS = 10, ROWS = 22, HIDDEN = 2;        // 顶部 2 行为出生缓冲区（不绘制）
+const DAS = 0.167, ARR = 0.033;                // 首次移动延迟 / 连移间隔（秒）
+const LOCK_DELAY = 0.5, MAX_RESETS = 15;       // 锁定延迟 / 可重置次数
+const CLEAR_TIME = 0.26;                       // 消行动画时长（秒）
+
+/* 七种方块的 4 个旋转状态（SRS 标准，y 向下） */
+const SHAPES = {
+  I: [ [[0,1],[1,1],[2,1],[3,1]], [[2,0],[2,1],[2,2],[2,3]],
+       [[0,2],[1,2],[2,2],[3,2]], [[1,0],[1,1],[1,2],[1,3]] ],
+  J: [ [[0,0],[0,1],[1,1],[2,1]], [[1,0],[2,0],[1,1],[1,2]],
+       [[0,1],[1,1],[2,1],[2,2]], [[1,0],[1,1],[0,2],[1,2]] ],
+  L: [ [[2,0],[0,1],[1,1],[2,1]], [[1,0],[1,1],[1,2],[2,2]],
+       [[0,1],[1,1],[2,1],[0,2]], [[0,0],[1,0],[1,1],[1,2]] ],
+  O: [ [[1,0],[2,0],[1,1],[2,1]], [[1,0],[2,0],[1,1],[2,1]],
+       [[1,0],[2,0],[1,1],[2,1]], [[1,0],[2,0],[1,1],[2,1]] ],
+  S: [ [[1,0],[2,0],[0,1],[1,1]], [[1,0],[1,1],[2,1],[2,2]],
+       [[1,1],[2,1],[0,2],[1,2]], [[0,0],[0,1],[1,1],[1,2]] ],
+  T: [ [[1,0],[0,1],[1,1],[2,1]], [[1,0],[1,1],[2,1],[1,2]],
+       [[0,1],[1,1],[2,1],[1,2]], [[1,0],[0,1],[1,1],[1,2]] ],
+  Z: [ [[0,0],[1,0],[1,1],[2,1]], [[2,0],[1,1],[2,1],[1,2]],
+       [[0,1],[1,1],[1,2],[2,2]], [[1,0],[0,1],[1,1],[0,2]] ]
+};
+
+/* SRS 踢墙表（表中 y 向上为正，使用时取反） */
+const KICKS = {
+  JLSTZ: {
+    '0>1': [[0,0],[-1,0],[-1, 1],[0,-2],[-1,-2]],
+    '1>0': [[0,0],[ 1,0],[ 1,-1],[0, 2],[ 1, 2]],
+    '1>2': [[0,0],[ 1,0],[ 1,-1],[0, 2],[ 1, 2]],
+    '2>1': [[0,0],[-1,0],[-1, 1],[0,-2],[-1,-2]],
+    '2>3': [[0,0],[ 1,0],[ 1, 1],[0,-2],[ 1,-2]],
+    '3>2': [[0,0],[-1,0],[-1,-1],[0, 2],[-1, 2]],
+    '3>0': [[0,0],[-1,0],[-1,-1],[0, 2],[-1, 2]],
+    '0>3': [[0,0],[ 1,0],[ 1, 1],[0,-2],[ 1,-2]]
+  },
+  I: {
+    '0>1': [[0,0],[-2,0],[ 1,0],[-2,-1],[ 1, 2]],
+    '1>0': [[0,0],[ 2,0],[-1,0],[ 2, 1],[-1,-2]],
+    '1>2': [[0,0],[-1,0],[ 2,0],[-1, 2],[ 2,-1]],
+    '2>1': [[0,0],[ 1,0],[-2,0],[ 1,-2],[-2, 1]],
+    '2>3': [[0,0],[ 2,0],[-1,0],[ 2, 1],[-1,-2]],
+    '3>2': [[0,0],[-2,0],[ 1,0],[-2,-1],[ 1, 2]],
+    '3>0': [[0,0],[ 1,0],[-2,0],[ 1,-2],[-2, 1]],
+    '0>3': [[0,0],[-1,0],[ 2,0],[-1, 2],[ 2,-1]]
+  }
+};
+const KICKS_180 = [[0,0],[0,1],[-1,0],[1,0],[0,2],[-2,0],[2,0]];
+
+const COLORS = {
+  I:'#22d3ee', J:'#3b82f6', L:'#f97316', O:'#facc15',
+  S:'#22c55e', T:'#a855f7', Z:'#ef4444'
+};
+const TYPES = Object.keys(SHAPES);
+
+/* ---------------- DOM ---------------- */
+const $ = id => document.getElementById(id);
+const boardCard = $('boardCard'), touchBar = $('touchBar');
+const boardCv = $('board'), bctx = boardCv.getContext('2d');
+const holdCv = $('holdCv'), hctx = holdCv.getContext('2d');
+const holdBox = $('holdBox');
+const nextP = [0,1,2].map(i => { const c = $('nextCv'+i); return {cv:c, ctx:c.getContext('2d')}; });
+const elScore=$('score'), elBest=$('best'), elLevel=$('level'), elLines=$('lines');
+const overlay=$('overlay'), ovTitle=$('ovTitle'), ovText=$('ovText'),
+      ovScore=$('ovScore'), ovBtn=$('ovBtn'), toast=$('toast');
+const pauseBtn=$('pauseBtn'), soundBtn=$('soundBtn');
+
+/* ---------------- 状态 ---------------- */
+let grid = newGrid(), cur = null, queue = [], bag = [];
+let holdType = null, canHold = true;
+let score = 0, lines = 0, level = 1, best = 0;
+let combo = -1, b2b = false;
+let state = 'ready';                 // ready | playing | paused | clearing | over
+let dropTimer = 0, lockTimer = 0, resets = 0, grounded = false;
+let clearAnim = null, spawnFlash = 0;
+let CELL = 30, PCELL = 18;
+const held = { left:false, right:false, down:false };
+let dirStack = [], dasTimer = 0, arrTimer = 0;
+
+/* ---------------- 音效（WebAudio 合成，无外部资源） ---------------- */
+let actx = null, muted = false;
+function audio(){
+  if (!actx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC){ try { actx = new AC(); } catch(e){ actx = null; } }
+  }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+const SFX = {
+  move:['square',220,.04,.045], rotate:['square',340,.05,.05],
+  lock:['triangle',150,.07,.08], hold:['sine',540,.07,.06],
+  hard:['sawtooth',110,.09,.10], clear:['sine',660,.16,.13],
+  tetris:['sine',880,.30,.15], level:['sine',990,.22,.11],
+  over:['sawtooth',190,.55,.13]
+};
+function sfx(kind){
+  if (muted) return;
+  const a = audio(); if (!a) return;
+  const s = SFX[kind]; if (!s) return;
+  const t = a.currentTime;
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = s[0];
+  osc.frequency.setValueAtTime(s[1], t);
+  if (kind === 'over') osc.frequency.exponentialRampToValueAtTime(48, t + s[2]);
+  else if (kind === 'tetris' || kind === 'level')
+    osc.frequency.exponentialRampToValueAtTime(s[1] * 1.55, t + s[2]);
+  g.gain.setValueAtTime(.0001, t);
+  g.gain.exponentialRampToValueAtTime(s[3], t + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, t + s[2]);
+  osc.connect(g); g.connect(a.destination);
+  osc.start(t); osc.stop(t + s[2] + .03);
+}
+
+/* ---------------- 基础工具 ---------------- */
+function newGrid(){ return Array.from({length:ROWS}, () => Array(COLS).fill(null)); }
+function refillBag(){
+  if (bag.length) return;
+  bag = TYPES.slice();
+  for (let i = bag.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+}
+function ensureQueue(){ while (queue.length < 5){ refillBag(); queue.push(bag.pop()); } }
+function cellsOf(type, rot, x, y){ return SHAPES[type][rot].map(([cx,cy]) => [x+cx, y+cy]); }
+function valid(type, rot, x, y){
+  for (const [cx, cy] of cellsOf(type, rot, x, y)){
+    if (cx < 0 || cx >= COLS || cy >= ROWS) return false;
+    if (cy >= 0 && grid[cy][cx]) return false;
+  }
+  return true;
+}
+/* 官方重力曲线：每行下落所需秒数 */
+function gravityInterval(){
+  const lv = Math.min(level, 20);
+  return Math.max(.02, Math.pow(0.8 - (lv - 1) * 0.007, lv - 1));
+}
+function hiddenOccupied(){
+  for (let y = 0; y < HIDDEN; y++) if (grid[y].some(c => c)) return true;
+  return false;
+}
+
+/* ---------------- 流程 ---------------- */
+function reset(){
+  grid = newGrid(); queue = []; bag = [];
+  holdType = null; canHold = true;
+  score = 0; lines = 0; level = 1; combo = -1; b2b = false;
+  dropTimer = lockTimer = resets = 0; grounded = false;
+  clearAnim = null; spawnFlash = 0;
+  dirStack = []; held.left = held.right = held.down = false;
+  ensureQueue();
+  spawn();
+  syncUI();
+}
+function spawn(type){
+  const t = type || queue.shift();
+  ensureQueue();
+  const x = Math.floor((COLS - (t === 'I' ? 4 : 3)) / 2);
+  const y = (t === 'O') ? HIDDEN : HIDDEN - 1;
+  cur = { type:t, rot:0, x, y };
+  dropTimer = 0; lockTimer = 0; resets = 0; grounded = false;
+  canHold = true; spawnFlash = .16;
+  if (!valid(t, 0, x, y)){                    // 出生即碰撞 → Block out
+    if (valid(t, 0, x, y - 1)) cur.y = y - 1;
+    else { gameOver(); return; }
+  }
+  drawPreviews();
+}
+function startGame(){
+  state = 'playing';
+  reset();
+  if (state === 'over') return;                // 极端情况下出生即堵死
+  hideOverlay();
+  pauseBtn.textContent = '暂停';
+  audio();
+}
+function gameOver(){
+  state = 'over'; cur = null;
+  sfx('over');
+  if (score > best){
+    best = score;
+    try { localStorage.setItem('tetris-best', String(best)); } catch(e){}
+  }
+  syncUI();
+  showOverlay('GAME OVER', null,
+    `本局得分 <b style="color:var(--accent)">${score.toLocaleString()}</b><br>` +
+    `消除 ${lines} 行 · 等级 ${level}<br>` +
+    `<span style="color:var(--dim);font-size:11.5px">按 空格 / Enter 重新开始</span>`,
+    '再来一局');
+}
+function togglePause(){
+  if (state === 'playing' || state === 'clearing'){
+    state = 'paused';
+    showOverlay('PAUSED', '游戏已暂停', null, '继续');
+    pauseBtn.textContent = '继续';
+  } else if (state === 'paused'){
+    state = clearAnim ? 'clearing' : 'playing';
+    hideOverlay();
+    pauseBtn.textContent = '暂停';
+    last = performance.now();
+  }
+}
+
+/* ---------------- 方块操作 ---------------- */
+function move(dx){
+  if (!cur) return false;
+  if (!valid(cur.type, cur.rot, cur.x + dx, cur.y)) return false;
+  cur.x += dx;
+  onPieceMove();
+  return true;
+}
+function softDropCell(){
+  if (!cur) return false;
+  if (!valid(cur.type, cur.rot, cur.x, cur.y + 1)) return false;
+  cur.y++; score += 1; dropTimer = 0;
+  onPieceMove();
+  return true;
+}
+function onPieceMove(){ if (grounded && resets < MAX_RESETS){ lockTimer = 0; resets++; } }
+
+function rotate(dir){                          // 1 顺时针 / -1 逆时针 / 2 半周
+  if (!cur) return;
+  if (cur.type === 'O'){ sfx('rotate'); return; }
+  const from = cur.rot;
+  const to = dir === 2 ? (from + 2) % 4 : (from + (dir === 1 ? 1 : 3)) % 4;
+  let kicks;
+  if (dir === 2) kicks = KICKS_180;
+  else kicks = (cur.type === 'I' ? KICKS.I : KICKS.JLSTZ)[`${from}>${to}`] || [[0,0]];
+  for (const [kx, ky] of kicks){
+    if (valid(cur.type, to, cur.x + kx, cur.y - ky)){
+      cur.rot = to; cur.x += kx; cur.y -= ky;
+      onPieceMove(); sfx('rotate');
+      return;
+    }
+  }
+}
+function hardDrop(){
+  if (!cur) return;
+  let d = 0;
+  while (valid(cur.type, cur.rot, cur.x, cur.y + 1)){ cur.y++; d++; }
+  score += d * 2;
+  sfx('hard');
+  lockPiece();
+}
+function doHold(){
+  if (!cur || !canHold) return;
+  sfx('hold');
+  const t = cur.type;
+  if (holdType === null){ holdType = t; spawn(); }
+  else { const h = holdType; holdType = t; spawn(h); }
+  canHold = false;
+  drawPreviews();
+}
+function ghostY(){
+  let y = cur.y;
+  while (valid(cur.type, cur.rot, cur.x, y + 1)) y++;
+  return y;
+}
+
+/* ---------------- 锁定 / 消行 / 计分 ---------------- */
+function lockPiece(){
+  let above = false;
+  for (const [cx, cy] of cellsOf(cur.type, cur.rot, cur.x, cur.y)){
+    if (cy < HIDDEN) above = true;
+    if (cy >= 0 && cy < ROWS) grid[cy][cx] = cur.type;
+  }
+  cur = null;
+  sfx('lock');
+
+  const full = [];
+  for (let y = HIDDEN; y < ROWS; y++) if (grid[y].every(c => c)) full.push(y);
+
+  if (full.length){
+    addScore(full.length);
+    clearAnim = { rows: full, t: 0 };
+    state = 'clearing';
+    sfx(full.length === 4 ? 'tetris' : 'clear');
+  } else {
+    combo = -1;
+    if (above || hiddenOccupied()){ syncUI(); gameOver(); return; }
+    state = 'playing';
+    spawn();
+  }
+  syncUI();
+}
+function applyClear(){
+  clearAnim.rows.slice().sort((a,b) => a - b).forEach(y => {
+    grid.splice(y, 1);
+    grid.unshift(Array(COLS).fill(null));
+  });
+  clearAnim = null;
+  if (hiddenOccupied()){ gameOver(); return; }   // 消行后仍顶出缓冲区
+  state = 'playing';
+  spawn();
+  syncUI();
+}
+function addScore(n){
+  combo++;
+  const isTetris = (n === 4);
+  let gained = [0,100,300,500,800][n] * level;
+  if (isTetris && b2b) gained = Math.floor(gained * 1.5);   // Back-to-Back
+  if (combo > 0) gained += 50 * combo * level;               // 连击
+  score += gained;
+  b2b = isTetris;
+  lines += n;
+
+  const nl = Math.floor(lines / 10) + 1;
+  if (nl > level){ level = nl; sfx('level'); }
+
+  const names = ['','SINGLE','DOUBLE','TRIPLE','TETRIS'];
+  showToast(`${names[n]} +${gained.toLocaleString()}` + (combo > 0 ? `  COMBO ×${combo}` : ''));
+}
+
+/* ---------------- 主循环 ---------------- */
+let last = performance.now();
+function frame(now){
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > .25) dt = .25;                       // 切换标签页后不要跳帧
+  update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+function update(dt){
+  if (spawnFlash > 0) spawnFlash = Math.max(0, spawnFlash - dt);
+
+  if (state === 'clearing'){
+    clearAnim.t += dt;
+    if (clearAnim.t >= CLEAR_TIME) applyClear();
+    return;
+  }
+  if (state !== 'playing' || !cur) return;
+
+  /* 横向连移 DAS / ARR */
+  const dir = dirStack.length ? dirStack[dirStack.length - 1] : 0;
+  if (dir !== 0){
+    dasTimer += dt;
+    if (dasTimer >= DAS){
+      arrTimer += dt;
+      let guard = 0;
+      while (arrTimer >= ARR && guard++ < 30){
+        arrTimer -= ARR;
+        if (!move(dir)){ arrTimer = 0; break; }
+        sfx('move');
+      }
+    }
+  } else { dasTimer = arrTimer = 0; }
+
+  /* 重力（软降时 20 倍速） */
+  const gi = gravityInterval();
+  dropTimer += dt * (held.down ? 20 : 1);
+  let guard = 0;
+  while (dropTimer >= gi && guard++ < 30){
+    dropTimer -= gi;
+    if (valid(cur.type, cur.rot, cur.x, cur.y + 1)){
+      cur.y++;
+      if (held.down) score++;
+      grounded = false; lockTimer = 0;
+    } else { dropTimer = 0; break; }
+  }
+
+  /* 锁定延迟 */
+  if (!valid(cur.type, cur.rot, cur.x, cur.y + 1)){
+    if (!grounded){ grounded = true; lockTimer = 0; }
+    lockTimer += dt;
+    if (lockTimer >= LOCK_DELAY || resets >= MAX_RESETS) lockPiece();
+  } else { grounded = false; lockTimer = 0; }
+
+  syncUI();
+}
+
+/* ---------------- 绘制 ---------------- */
+function bevel(ctx, px, py, s, color){
+  ctx.fillStyle = color;
+  ctx.fillRect(px, py, s, s);
+  const b = Math.max(1, s * .16);
+  ctx.fillStyle = 'rgba(255,255,255,.30)';
+  ctx.fillRect(px, py, s, b);
+  ctx.fillRect(px, py, b, s);
+  ctx.fillStyle = 'rgba(0,0,0,.34)';
+  ctx.fillRect(px, py + s - b, s, b);
+  ctx.fillRect(px + s - b, py, b, s);
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  ctx.fillRect(px + b, py + b, s - 2*b, s - 2*b);
+  ctx.strokeStyle = 'rgba(0,0,0,.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(px + .5, py + .5, s - 1, s - 1);
+}
+
+function layout(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const wide = vw > 780;
+  const chrome = wide ? 322 : 24;                      // 两侧面板 + 间距 + 页面内边距
+  const availW = vw - chrome;
+  const top = boardCard.getBoundingClientRect().top + window.scrollY;
+  const below = wide ? 52 : (touchBar.offsetHeight + 40);
+  const availH = vh - top - below;
+  let cell = Math.floor(Math.min(availW / COLS, availH / (ROWS - HIDDEN)));
+  cell = Math.max(11, Math.min(cell, wide ? 32 : 30));
+  CELL = cell;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  boardCv.width  = COLS * CELL * dpr;
+  boardCv.height = (ROWS - HIDDEN) * CELL * dpr;
+  boardCv.style.width  = (COLS * CELL) + 'px';
+  boardCv.style.height = ((ROWS - HIDDEN) * CELL) + 'px';
+  bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  PCELL = wide ? 18 : 14;
+  sizePreview(holdCv, hctx, 4, 2, 1);
+  sizePreview(nextP[0].cv, nextP[0].ctx, 4, 2, wide ? 1.15 : 1);
+  sizePreview(nextP[1].cv, nextP[1].ctx, 4, 2, wide ? .88 : .8);
+  sizePreview(nextP[2].cv, nextP[2].ctx, 4, 2, wide ? .88 : .8);
+}
+function sizePreview(cv, ctx, w, h, scale){
+  const c = Math.max(8, Math.round(PCELL * scale));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = w * c * dpr; cv.height = h * c * dpr;
+  cv.style.width = (w * c) + 'px'; cv.style.height = (h * c) + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cv._cell = c;
+}
+
+function draw(){
+  const w = COLS * CELL, h = (ROWS - HIDDEN) * CELL;
+  bctx.clearRect(0, 0, w, h);
+
+  const bg = bctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#0a1020'); bg.addColorStop(1, '#060912');
+  bctx.fillStyle = bg; bctx.fillRect(0, 0, w, h);
+
+  bctx.strokeStyle = 'rgba(255,255,255,.045)';
+  bctx.lineWidth = 1;
+  bctx.beginPath();
+  for (let x = 1; x < COLS; x++){ bctx.moveTo(x*CELL+.5, 0); bctx.lineTo(x*CELL+.5, h); }
+  for (let y = 1; y < ROWS-HIDDEN; y++){ bctx.moveTo(0, y*CELL+.5); bctx.lineTo(w, y*CELL+.5); }
+  bctx.stroke();
+
+  const off = y => (y - HIDDEN) * CELL;
+
+  /* 已固定的方块 */
+  for (let y = HIDDEN; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++)
+      if (grid[y][x]) bevel(bctx, x*CELL, off(y), CELL-1, COLORS[grid[y][x]]);
+
+  /* 消行动画 */
+  if (clearAnim){
+    const p = Math.min(1, clearAnim.t / CLEAR_TIME);
+    bctx.save();
+    for (const y of clearAnim.rows){
+      const py = off(y), sh = p * CELL * .45;
+      bctx.globalAlpha = 1 - p * .8;
+      bctx.fillStyle = '#fff';
+      bctx.fillRect(0, py + sh*.4, w, CELL - sh*.8);
+      bctx.globalAlpha = (1 - p) * .5;
+      bctx.shadowColor = '#67e8f9'; bctx.shadowBlur = 20;
+      bctx.fillRect(0, py, w, CELL);
+      bctx.shadowBlur = 0;
+    }
+    bctx.restore();
+  }
+
+  /* 幽灵 + 当前方块 */
+  if (cur && state !== 'over'){
+    const gy = ghostY();
+    bctx.save();
+    for (const [cx, cy] of cellsOf(cur.type, cur.rot, cur.x, gy)){
+      if (cy < HIDDEN) continue;
+      const px = cx*CELL, py = off(cy);
+      bctx.globalAlpha = .15;
+      bctx.fillStyle = COLORS[cur.type];
+      bctx.fillRect(px+1, py+1, CELL-3, CELL-3);
+      bctx.globalAlpha = .5;
+      bctx.strokeStyle = COLORS[cur.type];
+      bctx.lineWidth = 1.5;
+      bctx.strokeRect(px+1.75, py+1.75, CELL-4.5, CELL-4.5);
+    }
+    bctx.restore();
+
+    const lockP = grounded ? Math.min(1, lockTimer / LOCK_DELAY) : 0;
+    for (const [cx, cy] of cellsOf(cur.type, cur.rot, cur.x, cur.y)){
+      if (cy < HIDDEN) continue;
+      bevel(bctx, cx*CELL, off(cy), CELL-1, COLORS[cur.type]);
+      if (lockP > 0){
+        bctx.fillStyle = `rgba(255,255,255,${.4 * lockP})`;
+        bctx.fillRect(cx*CELL, off(cy), CELL-1, CELL-1);
+      }
+    }
+    if (spawnFlash > 0){
+      bctx.save();
+      bctx.globalAlpha = Math.min(1, spawnFlash * 2);
+      bctx.strokeStyle = '#fff'; bctx.lineWidth = 2;
+      for (const [cx, cy] of cellsOf(cur.type, cur.rot, cur.x, cur.y)){
+        if (cy < HIDDEN) continue;
+        bctx.strokeRect(cx*CELL+1, off(cy)+1, CELL-3, CELL-3);
+      }
+      bctx.restore();
+    }
+  }
+
+  /* 堆叠过高时顶部红色警示 */
+  if (state === 'playing'){
+    let top = ROWS;
+    for (let y = HIDDEN; y < ROWS; y++) if (grid[y].some(c => c)){ top = y; break; }
+    if (top < HIDDEN + 4){
+      const g2 = bctx.createLinearGradient(0, 0, 0, CELL*4);
+      g2.addColorStop(0, 'rgba(239,68,68,.32)');
+      g2.addColorStop(1, 'rgba(239,68,68,0)');
+      bctx.fillStyle = g2; bctx.fillRect(0, 0, w, CELL*4);
+    }
+  }
+
+  bctx.strokeStyle = 'rgba(34,211,238,.15)';
+  bctx.lineWidth = 1;
+  bctx.strokeRect(.5, .5, w-1, h-1);
+}
+
+function drawPieceIn(ctx, cv, type){
+  const c = cv._cell || PCELL;
+  const bw0 = parseFloat(cv.style.width), bh0 = parseFloat(cv.style.height);
+  ctx.clearRect(0, 0, bw0, bh0);
+  if (!type) return;
+  const cells = SHAPES[type][0];
+  const xs = cells.map(p => p[0]), ys = cells.map(p => p[1]);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const bw = (Math.max(...xs) - minX + 1) * c;
+  const bh = (Math.max(...ys) - minY + 1) * c;
+  const ox = (bw0 - bw)/2 - minX*c, oy = (bh0 - bh)/2 - minY*c;
+  for (const [cx, cy] of cells) bevel(ctx, ox + cx*c, oy + cy*c, c-1, COLORS[type]);
+}
+function drawPreviews(){
+  drawPieceIn(hctx, holdCv, holdType);
+  nextP.forEach((p, i) => drawPieceIn(p.ctx, p.cv, queue[i] || null));
+  holdBox.classList.toggle('used', !canHold);
+}
+
+/* ---------------- UI ---------------- */
+function syncUI(){
+  elScore.textContent = score.toLocaleString();
+  elBest.textContent = Math.max(best, score).toLocaleString();
+  elLevel.textContent = level;
+  elLines.textContent = lines;
+}
+let toastTimer = null;
+function showToast(msg){
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 950);
+}
+function showOverlay(title, text, scoreHtml, btn){
+  ovTitle.textContent = title;
+  ovText.innerHTML = text || '';
+  ovText.style.display = text ? '' : 'none';
+  if (scoreHtml){ ovScore.innerHTML = scoreHtml; ovScore.style.display = ''; }
+  else ovScore.style.display = 'none';
+  ovBtn.textContent = btn;
+  overlay.classList.remove('hidden');
+}
+function hideOverlay(){ overlay.classList.add('hidden'); }
+
+/* ---------------- 输入 ---------------- */
+function pressAction(act){
+  audio();
+  if (state === 'ready'){ startGame(); return; }
+  if (state === 'over'){                        // 结束后仅空格可立即重开，避免误触
+    if (act === 'hard') startGame();
+    return;
+  }
+  if (act === 'pause'){ togglePause(); return; }
+  if (state !== 'playing') return;
+
+  switch (act){
+    case 'left':
+      if (!held.left){ held.left = true; dirStack.push(-1); dasTimer = arrTimer = 0;
+        if (move(-1)) sfx('move'); }
+      break;
+    case 'right':
+      if (!held.right){ held.right = true; dirStack.push(1); dasTimer = arrTimer = 0;
+        if (move(1)) sfx('move'); }
+      break;
+    case 'down':
+      if (!held.down){ held.down = true; dropTimer = gravityInterval(); }
+      break;
+    case 'rotCW':  rotate(1);  break;
+    case 'rotCCW': rotate(-1); break;
+    case 'rot180': rotate(2);  break;
+    case 'hard':   hardDrop(); break;
+    case 'hold':   doHold();   break;
+  }
+}
+function releaseAction(act){
+  if (act === 'left'){
+    held.left = false;
+    const i = dirStack.lastIndexOf(-1); if (i >= 0) dirStack.splice(i, 1);
+    dasTimer = arrTimer = 0;
+  } else if (act === 'right'){
+    held.right = false;
+    const i = dirStack.lastIndexOf(1); if (i >= 0) dirStack.splice(i, 1);
+    dasTimer = arrTimer = 0;
+  } else if (act === 'down'){
+    held.down = false; dropTimer = 0;
+  }
+}
+
+const KEYMAP = {
+  ArrowLeft:'left',  KeyA:'left',
+  ArrowRight:'right',KeyD:'right',
+  ArrowDown:'down',  KeyS:'down',
+  ArrowUp:'rotCW',   KeyW:'rotCW',  KeyX:'rotCW',
+  KeyZ:'rotCCW',     KeyQ:'rot180',
+  Space:'hard',      KeyC:'hold',   ShiftLeft:'hold', ShiftRight:'hold',
+  KeyP:'pause',      Escape:'pause',KeyR:'restart', KeyM:'mute'
+};
+const BLOCK_DEFAULT = new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyP','KeyR']);
+
+window.addEventListener('keydown', e => {
+  if ((e.code === 'Enter' || e.code === 'NumpadEnter') && state === 'over'){
+    e.preventDefault(); startGame(); return;
+  }
+  const act = KEYMAP[e.code];
+  if (!act) return;
+  if (BLOCK_DEFAULT.has(e.code)) e.preventDefault();
+  if (act === 'mute'){ if (!e.repeat) toggleMute(); return; }
+  if (act === 'restart'){ if (!e.repeat && state !== 'ready') startGame(); return; }
+  if (e.repeat) return;                     // 连发交给 DAS/ARR 处理
+  pressAction(act);
+});
+window.addEventListener('keyup', e => {
+  const act = KEYMAP[e.code];
+  if (act && act !== 'mute' && act !== 'restart') releaseAction(act);
+});
+window.addEventListener('blur', () => {
+  releaseAction('left'); releaseAction('right'); releaseAction('down');
+  if (state === 'playing' || state === 'clearing') togglePause();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (state === 'playing' || state === 'clearing')) togglePause();
+});
+
+function toggleMute(){
+  muted = !muted;
+  soundBtn.textContent = muted ? '🔇' : '🔊';
+  if (!muted){ audio(); sfx('rotate'); }
+}
+soundBtn.addEventListener('click', toggleMute);
+pauseBtn.addEventListener('click', () => { audio(); togglePause(); });
+ovBtn.addEventListener('click', () => {
+  audio();
+  if (state === 'paused') togglePause();
+  else startGame();
+});
+
+/* 触屏按钮 */
+document.querySelectorAll('.tbtn').forEach(btn => {
+  const act = btn.dataset.act;
+  const down = e => { e.preventDefault(); pressAction(act); };
+  const up   = e => { e.preventDefault(); releaseAction(act); };
+  btn.addEventListener('pointerdown', down);
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => btn.addEventListener(ev, up));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+
+/* 棋盘手势：左右滑动移动 / 下滑软降 / 快速下滑硬降 / 点击旋转 */
+let ts = null;
+boardCv.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1) return;
+  ts = { x:e.touches[0].clientX, y:e.touches[0].clientY, sy:e.touches[0].clientY,
+         t:performance.now(), moved:false };
+}, {passive:true});
+boardCv.addEventListener('touchmove', e => {
+  if (!ts || state !== 'playing') return;
+  const dx = e.touches[0].clientX - ts.x;
+  const dy = e.touches[0].clientY - ts.y;
+  if (Math.abs(dx) >= CELL){
+    const n = Math.trunc(dx / CELL);
+    for (let i = 0; i < Math.abs(n); i++) move(Math.sign(n));
+    ts.x += n * CELL; ts.moved = true; e.preventDefault();
+  }
+  if (dy >= CELL){
+    if (e.touches[0].clientY - ts.sy > CELL * 4.5){ hardDrop(); ts = null; return; }
+    softDropCell(); ts.y += CELL; ts.moved = true; e.preventDefault();
+  }
+}, {passive:false});
+boardCv.addEventListener('touchend', () => {
+  if (!ts) return;
+  if (!ts.moved && performance.now() - ts.t < 230) pressAction('rotCW');
+  ts = null;
+});
+
+/* ---------------- 启动 ---------------- */
+try { best = parseInt(localStorage.getItem('tetris-best') || '0', 10) || 0; } catch(e){ best = 0; }
+ensureQueue();
+layout(); drawPreviews(); syncUI();
+let rTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(rTimer);
+  rTimer = setTimeout(() => { layout(); drawPreviews(); }, 60);
+});
+requestAnimationFrame(frame);
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "439ee51bc13d4bfc9f671f65fdc42afa"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
